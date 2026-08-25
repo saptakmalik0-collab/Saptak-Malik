@@ -88,18 +88,14 @@ class TryOnViewModel(application: Application) : AndroidViewModel(application) {
     fun setCustomPersonUri(uri: Uri) {
         val bmp = ImageUtils.uriToBitmap(getApplication(), uri)
         if (bmp != null) {
-            setCustomPersonBitmap(bmp, "Uploaded Portrait")
-        }
-    }
-
-    fun setCustomPersonBitmap(bmp: Bitmap, name: String = "Camera Portrait") {
-        val base64 = ImageUtils.bitmapToBase64(bmp)
-        _uiState.update {
-            it.copy(
-                selectedPersonBitmap = bmp,
-                selectedPersonBase64 = base64,
-                selectedPersonName = name
-            )
+            val base64 = ImageUtils.bitmapToBase64(bmp)
+            _uiState.update {
+                it.copy(
+                    selectedPersonBitmap = bmp,
+                    selectedPersonBase64 = base64,
+                    selectedPersonName = "Uploaded Portrait"
+                )
+            }
         }
     }
 
@@ -113,28 +109,24 @@ class TryOnViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun addCustomGarmentBitmap(bmp: Bitmap, itemName: String = "Camera Garment") {
-        viewModelScope.launch {
-            val base64 = ImageUtils.bitmapToBase64(bmp)
-            val analysis = geminiService.analyzeGarment(bmp, itemName)
-            val newItem = ClothingItem(
-                id = UUID.randomUUID().toString(),
-                name = itemName.ifBlank { "Custom ${analysis.category.displayName}" },
-                category = analysis.category,
-                imageBase64 = base64,
-                description = analysis.description,
-                isSample = false
-            )
-            _uiState.update {
-                it.copy(selectedClothingItems = it.selectedClothingItems + newItem)
-            }
-        }
-    }
-
     fun addCustomGarmentUri(uri: Uri, itemName: String = "Uploaded Item") {
-        val bmp = ImageUtils.uriToBitmap(getApplication(), uri)
-        if (bmp != null) {
-            addCustomGarmentBitmap(bmp, itemName)
+        viewModelScope.launch {
+            val bmp = ImageUtils.uriToBitmap(getApplication(), uri)
+            if (bmp != null) {
+                val base64 = ImageUtils.bitmapToBase64(bmp)
+                val analysis = geminiService.analyzeGarment(bmp, itemName)
+                val newItem = ClothingItem(
+                    id = UUID.randomUUID().toString(),
+                    name = itemName.ifBlank { "Custom ${analysis.category.displayName}" },
+                    category = analysis.category,
+                    imageBase64 = base64,
+                    description = analysis.description,
+                    isSample = false
+                )
+                _uiState.update {
+                    it.copy(selectedClothingItems = it.selectedClothingItems + newItem)
+                }
+            }
         }
     }
 

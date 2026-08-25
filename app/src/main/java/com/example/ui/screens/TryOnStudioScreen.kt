@@ -30,12 +30,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Diamond
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
@@ -70,7 +68,6 @@ import com.example.data.model.FashionCategory
 import com.example.data.model.TryOnStatus
 import com.example.data.model.UserProfile
 import com.example.data.repository.SampleWardrobeRepository
-import com.example.ui.components.CameraCaptureDialog
 import com.example.ui.components.ComparisonSlider
 import com.example.ui.components.GenerationLoadingOverlay
 import com.example.ui.components.ScreenNav
@@ -89,11 +86,9 @@ fun TryOnStudioScreen(
     state: TryOnUiState,
     user: UserProfile,
     onUploadPersonUri: (Uri) -> Unit,
-    onCapturePersonBitmap: (Bitmap) -> Unit,
     onSelectSampleModel: (com.example.data.repository.SampleModel) -> Unit,
     onAddSampleGarment: (ClothingItem) -> Unit,
     onUploadGarmentUri: (Uri, String) -> Unit,
-    onCaptureGarmentBitmap: (Bitmap) -> Unit,
     onRemoveGarment: (String) -> Unit,
     onClearGarments: () -> Unit,
     onRunTryOn: () -> Unit,
@@ -113,34 +108,7 @@ fun TryOnStudioScreen(
         if (uri != null) onUploadGarmentUri(uri, "Custom Item")
     }
 
-    var showCameraForPerson by remember { mutableStateOf(false) }
-    var showCameraForGarment by remember { mutableStateOf(false) }
     var showSampleGarmentPicker by remember { mutableStateOf(false) }
-
-    // Camera Dialogs
-    if (showCameraForPerson) {
-        CameraCaptureDialog(
-            title = "Snap Person Portrait",
-            subtitle = "Pose inside the alignment guide for realistic fitting",
-            onDismissRequest = { showCameraForPerson = false },
-            onPhotoCaptured = { bitmap ->
-                onCapturePersonBitmap(bitmap)
-                showCameraForPerson = false
-            }
-        )
-    }
-
-    if (showCameraForGarment) {
-        CameraCaptureDialog(
-            title = "Snap Clothing Item",
-            subtitle = "Frame the clothing, footwear or accessory clearly",
-            onDismissRequest = { showCameraForGarment = false },
-            onPhotoCaptured = { bitmap ->
-                onCaptureGarmentBitmap(bitmap)
-                showCameraForGarment = false
-            }
-        )
-    }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -161,14 +129,14 @@ fun TryOnStudioScreen(
                         fontWeight = FontWeight.Black
                     )
                     Text(
-                        text = "Capture real-time photo & fit clothes, shoes and accessories",
+                        text = "Upload photo & combine multiple clothes, shoes, and accessories",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp
                     )
                 }
             }
 
-            // Step 1: Person Photo Upload & Camera Preview
+            // Step 1: Person Photo Upload & Preview
             item {
                 Card(
                     shape = RoundedCornerShape(22.dp),
@@ -201,20 +169,12 @@ fun TryOnStudioScreen(
                                 )
                             }
 
-                            // Source tag
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = ObsidianSurface,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, ObsidianSurfaceBorder)
-                            ) {
-                                Text(
-                                    text = state.selectedPersonName,
-                                    color = CyberCyan,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
+                            // Formats supported
+                            Text(
+                                text = "JPG • PNG • WebP",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -236,141 +196,64 @@ fun TryOnStudioScreen(
                                     modifier = Modifier.fillMaxSize()
                                 )
 
-                                // Overlay badge with actions (Camera or Gallery)
-                                Row(
+                                // Overlay badge with change button
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color.Black.copy(alpha = 0.75f),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
-                                        .padding(10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        .padding(10.dp)
+                                        .clickable { personPhotoPicker.launch("image/*") }
+                                        .testTag("change_person_photo_button")
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = NeonViolet.copy(alpha = 0.85f),
-                                        modifier = Modifier
-                                            .clickable { showCameraForPerson = true }
-                                            .testTag("camera_retake_portrait_button")
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CameraAlt,
-                                                contentDescription = "Camera",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Camera", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color.Black.copy(alpha = 0.75f),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                                        modifier = Modifier
-                                            .clickable { personPhotoPicker.launch("image/*") }
-                                            .testTag("change_person_photo_button")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.PhotoLibrary,
-                                                contentDescription = "Gallery",
-                                                tint = CyberCyan,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Gallery", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.AddAPhoto,
+                                            contentDescription = null,
+                                            tint = CyberCyan,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Change Photo", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
                         } else {
-                            // Dual Capture/Upload Options
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            // Empty Upload Button Area
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(ObsidianSurface)
+                                    .border(1.5.dp, Brush.linearGradient(listOf(NeonViolet, CyberCyan)), RoundedCornerShape(16.dp))
+                                    .clickable { personPhotoPicker.launch("image/*") }
+                                    .testTag("upload_your_photo_box"),
+                                contentAlignment = Alignment.Center
                             ) {
-                                // Camera Capture Option
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(160.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(
-                                            Brush.verticalGradient(listOf(NeonViolet.copy(alpha = 0.25f), ObsidianSurface))
-                                        )
-                                        .border(1.5.dp, NeonViolet, RoundedCornerShape(16.dp))
-                                        .clickable { showCameraForPerson = true }
-                                        .testTag("take_camera_photo_box"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.padding(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CameraAlt,
-                                            contentDescription = "Live Camera Capture",
-                                            tint = LuxuryGold,
-                                            modifier = Modifier.size(34.dp)
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = "Take Photo",
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "Real-time CameraX guide",
-                                            color = CyberCyan,
-                                            fontSize = 10.sp,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
-                                }
-
-                                // Gallery Pick Option
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(160.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(ObsidianSurface)
-                                        .border(1.dp, ObsidianSurfaceBorder, RoundedCornerShape(16.dp))
-                                        .clickable { personPhotoPicker.launch("image/*") }
-                                        .testTag("upload_your_photo_box"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.padding(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.PhotoLibrary,
-                                            contentDescription = "Upload Gallery Photo",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(34.dp)
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = "Pick Gallery",
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "JPG, PNG or WebP",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 10.sp,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        imageVector = Icons.Default.AddAPhoto,
+                                        contentDescription = "Upload Your Photo",
+                                        tint = CyberCyan,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Upload Your Photo",
+                                        color = Color.White,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Full-body or portrait for best result",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp
+                                    )
                                 }
                             }
                         }
@@ -457,31 +340,11 @@ fun TryOnStudioScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Add Garment Buttons (Camera, Gallery, Catalog)
+                        // Add Buttons
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Button(
-                                onClick = { showCameraForGarment = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = ObsidianSurface),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, NeonViolet),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .testTag("snap_garment_camera_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CameraAlt,
-                                    contentDescription = null,
-                                    tint = LuxuryGold,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Snap Item", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-
                             Button(
                                 onClick = { garmentPhotoPicker.launch("image/*") },
                                 colors = ButtonDefaults.buttonColors(containerColor = ObsidianSurface),
@@ -496,10 +359,10 @@ fun TryOnStudioScreen(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = null,
                                     tint = CyberCyan,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Upload", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("+ Upload Item", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
 
                             Button(
@@ -507,7 +370,7 @@ fun TryOnStudioScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = NeonViolet),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
-                                    .weight(1.2f)
+                                    .weight(1f)
                                     .height(44.dp)
                                     .testTag("pick_wardrobe_catalog_button")
                             ) {
@@ -515,10 +378,10 @@ fun TryOnStudioScreen(
                                     imageVector = Icons.Default.Checkroom,
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Catalog", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("+ Wardrobe Catalog", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
