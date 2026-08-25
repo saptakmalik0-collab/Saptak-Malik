@@ -1,0 +1,7 @@
+{
+  "name": "Trial AI",
+  "description": "Premium AI Virtual Try-On application. Experience clothes, accessories, and complete outfits with AI in 2D and 3D.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
